@@ -15,6 +15,8 @@ const frame=el("",{tagName:"IFRAME",id:"frame_content-zy",src:"https://mooc2-ans
 const course=el("数学分析",{href:"https://mooc1-1.chaoxing.com/mooc-ans/visit/stucoursemiddle?courseid=123"});
 const parent=el("待办事项\n习题一\n作业\n2026-12-28",{parentElement:el()});const label=el("待办事项",{parentElement:parent});
 const cases=[
+["明确无待办","1906.usst.edu.cn",doc({"h1,h2,h3,h4,span,div,p":[el("待办事项",{parentElement:el("待办事项\n暂无待办")})]}),r=>r.kind==="dashboard-empty"&&r.rows.length===0],
+["加载中的待办不算空","1906.usst.edu.cn",doc({"h1,h2,h3,h4,span,div,p":[el("待办事项",{parentElement:el("待办事项\n加载中")})]}),r=>r.kind==="unknown"],
 ["学习通作业标题、状态、倒计时、去重",cx,doc({a:[pending,pending,graded,hidden,aria]}),r=>r.kind==="work"&&r.rows.length===3&&r.rows[0].title==="作业一"&&r.rows[0].deadline==="剩余90小时30分钟"&&r.rows[2].title==="作业三"],
 ["跨域作业框架定位",cx,doc({"iframe":[frame],"iframe[src]":[frame]}),r=>r.kind==="frame"&&r.frame===frame.src],
 ["课程链接去重","i.chaoxing.com",doc({"a[href]":[course,course]}),r=>r.kind==="courses"&&r.courses.length===1],

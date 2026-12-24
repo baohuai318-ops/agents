@@ -61,6 +61,9 @@
     // Identify the actual dashboard heading; retain unknown status explicitly.
     const labels=Array.from(document.querySelectorAll('h1,h2,h3,h4,span,div,p')).filter(e=>visible(e)&&tidy(e.innerText)==='待办事项'&&e.children.length===0);
     if(labels.length===1) {
+      const sectionLines=labels[0].parentElement ? lines(labels[0].parentElement) : [];
+      const explicitlyEmpty=sectionLines.length===2 && sectionLines[0]==='待办事项'
+        && /^(暂无待办事项|暂无待办|没有待办事项)$/.test(sectionLines[1]);
       let p=labels[0];
       for(let i=0;i<6 && p.parentElement;i++,p=p.parentElement) {
         const ls=lines(p);
@@ -75,7 +78,7 @@
         }
         if(found.length>data.rows.length) data.rows=found;
       }
-      data.kind=data.rows.length?'dashboard':'unknown';
+      data.kind=data.rows.length?'dashboard':explicitlyEmpty?'dashboard-empty':'unknown';
     }
   }
   data.rows=Array.from(new Map(data.rows.map(x=>[JSON.stringify([x.title,x.state,x.deadline]),x])).values());

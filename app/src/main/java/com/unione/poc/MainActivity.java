@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     private int shown = -1, source = 0, epoch = 0, attempts = 0;
     private String courseName = "";
     private boolean menuOpened;
+    private boolean courseEntryOpened;
     private boolean awaitingPage, startedPage;
     private boolean qrSelected;
     private int loginVisit;
@@ -164,6 +165,7 @@ public class MainActivity extends Activity {
     private void beginSource(){
         queue.clear();seen.clear();buffer=new JSONArray();courseName="";menuOpened=false;
         courseTotal=0;courseRead=0;skippedCourses.clear();
+        courseEntryOpened=false;
         portal.removeAllViews();portal.setVisibility(View.VISIBLE);
         portal.addView(views[source],new FrameLayout.LayoutParams(-1,-1));
         status.setText("正在同步 "+names[source]);
@@ -208,7 +210,11 @@ public class MainActivity extends Activity {
     }
     private void handle(JSONObject d) throws JSONException{
         String kind=d.optString("kind");
-        if("login".equals(kind)){finishSource(false,"需重新登录");return;}
+        if("login".equals(kind)){finishSource(false,"同步页面要求登录，请在 UniOne 内登录该平台");return;}
+        if(source==1 && "dashboard-empty".equals(kind)){
+            finishSource(true,"平台显示暂无待办");
+            return;
+        }
         if("frame".equals(kind)){
             String link=d.optString("frame");
             if(!seen.add(link)){retry("未识别页面");return;}
@@ -236,7 +242,29 @@ public class MainActivity extends Activity {
             }
             if(source==0){courseRead++;nextCourse();}else finishSource(true,"已读取可见待办");return;
         }
-        retry("未识别任务页面，可能需要登录或调整适配");
+        if(source==0 && courseName.isEmpty() && !courseEntryOpened){
+            WebView web=views[0];
+            if("i.chaoxing.com".equals(Uri.parse(web.getUrl()).getHost())){
+                courseEntryOpened=true;
+                int ticket=++epoch;
+                web.evaluateJavascript("""
+                    (() => {
+                        const matches = [...document.querySelectorAll('a,button,li,span,div')]
+                            .filter(e => e.getClientRects().length && e.innerText?.trim()==='课程');
+                        const leaves = matches.filter(e => !matches.some(child => child!==e && e.contains(child)));
+                        if (leaves.length !== 1) return false;
+                        leaves[0].click();
+                        return true;
+                    })()
+                    """, ignored->{if(syncing && epoch==ticket)scheduleRead(ticket);});
+                return;
+            }
+        }
+        if(source==0){
+            retry(courseName.isEmpty()?"未识别学习通课程列表，保留旧记录":"未识别学习通课程的作业页面，保留旧记录");
+        }else{
+            retry("未识别一网畅学待办区域，保留旧记录");
+        }
     }
     private void nextCourse(){
         JSONObject c=queue.poll();
