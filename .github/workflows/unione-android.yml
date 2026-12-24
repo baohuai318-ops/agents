@@ -20,6 +20,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Verify login routes
+        run: |
+          mkdir -p /tmp/unione-tests
+          javac -encoding UTF-8 -d /tmp/unione-tests app/src/main/java/com/unione/poc/LoginRoutes.java tests/LoginRoutesTest.java
+          java -cp /tmp/unione-tests com.unione.poc.LoginRoutesTest
       - name: Install Android SDK
         uses: android-actions/setup-android@v4
         with:

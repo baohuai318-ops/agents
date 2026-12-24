@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     private JSONArray buffer = new JSONArray();
     private final WebView[] views = new WebView[2];
     private final String[] names = {"学习通", "一网畅学"};
-    private final String[] urls = {"https://usst.fanya.chaoxing.com/", "https://1906home.usst.edu.cn/"};
+    private final String[] urls = {"https://i.chaoxing.com/base", "https://1906.usst.edu.cn/user/index#/"};
     private final String[] starts = {"https://i.chaoxing.com/base", "https://1906.usst.edu.cn/user/index#/"};
     // This runnable only reads while foregrounded and enabled.
     private final Runnable tick = new Runnable() {
@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
         root.setPadding(dp(14), dp(22), dp(14), dp(12));
         root.setBackgroundColor(Color.rgb(247,249,247));
         setContentView(root);
-        TextView title = label("UniOne · 技术验证", 24);
+        TextView title = label("UniOne · 登录验证 0.2", 24);
         title.setTextColor(Color.rgb(20,70,58)); root.addView(title);
         controls = new LinearLayout(this); root.addView(controls);
         addButton(controls, "学习通登录", () -> showPortal(0));
@@ -93,14 +93,13 @@ public class MainActivity extends Activity {
         if(p.getOrientation()==LinearLayout.HORIZONTAL) p.addView(b,new LinearLayout.LayoutParams(0,-2,1)); else p.addView(b);
     }
     private boolean allowed(String url) {
-        if(url==null) return false;
-        Uri u=Uri.parse(url);String h=u.getHost();
-        return "https".equals(u.getScheme()) && h!=null &&
-            (h.equals("usst.edu.cn")||h.endsWith(".usst.edu.cn")||h.equals("chaoxing.com")||h.endsWith(".chaoxing.com"));
+        return LoginRoutes.allowed(url);
     }
     private WebView makeWeb(final int which) {
         WebView v=new WebView(this); WebSettings s=v.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
+        s.setUseWideViewPort(true);s.setLoadWithOverviewMode(true);
+        s.setSupportZoom(true);s.setBuiltInZoomControls(true);s.setDisplayZoomControls(false);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setSupportMultipleWindows(false);
@@ -109,7 +108,19 @@ public class MainActivity extends Activity {
         v.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r) {
                 String url=r.getUrl().toString();
-                if(!allowed(url)){if(r.isForMainFrame()) status.setText("已停止不受支持的认证跳转。请核实官方 HTTPS 入口。");return true;}
+                String secure=LoginRoutes.httpsUpgrade(url,r.getMethod(),r.isForMainFrame());
+                if(secure!=null){
+                    status.setText("正在使用官方 HTTPS 认证入口");
+                    w.loadUrl(secure);return true;
+                }
+                if(!allowed(url)){
+                    if(r.isForMainFrame()){
+                        String reason="认证跳转未获支持："+LoginRoutes.safeOrigin(url);
+                        status.setText(reason+"。请使用平台支持的登录方式。");
+                        if(syncing&&which==source){int ticket=epoch;handler.post(()->{if(syncing&&epoch==ticket)failCurrent(reason);});}
+                    }
+                    return true;
+                }
                 return false;
             }
             @Override public void onPageFinished(WebView w,String url){
@@ -120,10 +131,15 @@ public class MainActivity extends Activity {
                 }
             }
             @Override public void onPageStarted(WebView w,String url,android.graphics.Bitmap favicon){
+                if(!allowed(url)){w.stopLoading();status.setText("已停止非官方或非 HTTPS 页面："+LoginRoutes.safeOrigin(url));return;}
                 if(syncing&&which==source)startedPage=true;
             }
             @Override public void onReceivedError(WebView w,WebResourceRequest req,WebResourceError e){
-                if(req.isForMainFrame() && syncing && which==source) failCurrent("页面加载失败");
+                if(req.isForMainFrame()){
+                    String reason="页面加载失败（"+e.getErrorCode()+"）："+LoginRoutes.safeOrigin(req.getUrl().toString());
+                    if(syncing&&which==source) failCurrent(reason);
+                    else if(shown==which) status.setText(reason);
+                }
             }
         });
         return v;
@@ -132,7 +148,8 @@ public class MainActivity extends Activity {
         stopSync("请在官方页面登录；完成后返回任务首页");
         shown=n;home.setVisibility(View.GONE);portal.setVisibility(View.VISIBLE);
         portal.removeAllViews();portal.addView(views[n],new FrameLayout.LayoutParams(-1,-1));
-        if(views[n].getUrl()==null) views[n].loadUrl(urls[n]); else address.setText(Uri.parse(views[n].getUrl()).getHost());
+        // An explicit login button restarts the official entry, rather than trapping the user on a failed redirect.
+        views[n].loadUrl(urls[n]);
     }
     private void showHome(boolean sync) {
         shown=-1;home.setVisibility(View.VISIBLE);portal.removeAllViews();portal.setVisibility(View.GONE);address.setText("");
