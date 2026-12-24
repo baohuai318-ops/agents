@@ -36,3 +36,9 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Record small test APK for verified transfer
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test "$(wc -c < "$apk")" -le 262144
+          echo "UNIONE_APK_SHA256=$(sha256sum "$apk" | cut -d' ' -f1)"
+          base64 -w 120 "$apk" | sed 's/^/UNIONE_APK_DATA:/'
