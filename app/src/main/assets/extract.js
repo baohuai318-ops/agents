@@ -45,7 +45,11 @@
         data.rows.push({title:title.slice(0,180),state,deadline:deadline.slice(0,100)});
       }
     }
+    const workPath = /^\/mooc(?:2)?-ans\/work\//.test(new URL(location.href).pathname);
+    const emptyWork = workPath && Array.from(document.querySelectorAll('p,span,div'))
+      .some(e => visible(e) && e.children.length===0 && /^(暂无作业|没有作业|暂无作业记录)$/.test(tidy(e.innerText)));
     if(data.rows.length) data.kind='work';
+    else if(emptyWork) data.kind='work-empty';
     else if(data.courses.length) data.kind='courses';
     else {
       // Only frames identified by the actual course/work page, never auth frames.

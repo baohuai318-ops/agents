@@ -6,7 +6,7 @@ const src = fs.readFileSync(path.join(__dirname,'../app/src/main/assets/extract.
 const el=(t='',opts={})=>({innerText:t,children:[],getClientRects:()=>opts.hidden?[]:[{}],getAttribute:n=>opts[n]||'',...opts});
 const doc=(m={})=>({querySelectorAll:q=>m[q]||[],querySelector:q=>(m[q]||[])[0]||null});
 const cx='mooc2-ans.chaoxing.com';
-function run(host,d){return JSON.parse(Function("document","location","getComputedStyle","URL","return "+src)(d,{hostname:host,href:'https://'+host+'/'},()=>({visibility:"visible",opacity:"1"}),URL));}
+function run(host,d,page='/'){return JSON.parse(Function("document","location","getComputedStyle","URL","return "+src)(d,{hostname:host,href:'https://'+host+page},()=>({visibility:"visible",opacity:"1"}),URL));}
 const pending=el("作业一\n未交\n剩余90小时30分钟");
 const graded=el("题目二\n待批阅");
 const hidden=el("不应读取\n未交",{hidden:true});
@@ -26,4 +26,8 @@ const cases=[
 ["不明确页面保留未知",cx,doc(),r=>r.kind==="unknown"&&r.rows.length===0]
 ];
 for(const [name,host,d,ok] of cases){ const result=run(host,d); assert.ok(ok(result),name+': '+JSON.stringify(result)); console.log('PASS '+name); }
+const emptyWorkPage=doc({"p,span,div":[el("暂无作业")]});
+assert.equal(run(cx,emptyWorkPage,"/mooc2-ans/work/list").kind,"work-empty");
+assert.equal(run(cx,emptyWorkPage,"/base").kind,"unknown");
+console.log("PASS 学习通明确空作业与未知页面分开");
 

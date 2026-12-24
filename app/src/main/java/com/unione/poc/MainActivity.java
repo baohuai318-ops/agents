@@ -190,6 +190,8 @@ public class MainActivity extends Activity {
         int round=++epoch;
         w.evaluateJavascript(extractor, raw->{
             if(!active||!syncing||round!=epoch)return;
+            // Completing this read invalidates its watchdog before handling the result.
+            ++epoch;
             try {
                 Object unpack=new JSONTokener(raw).nextValue();
                 JSONObject data=new JSONObject((String)unpack);
@@ -215,6 +217,11 @@ public class MainActivity extends Activity {
             finishSource(true,"平台显示暂无待办");
             return;
         }
+        if(source==0 && !courseName.isEmpty() && "work-empty".equals(kind)){
+            courseRead++;
+            nextCourse();
+            return;
+        }
         if("frame".equals(kind)){
             String link=d.optString("frame");
             if(!seen.add(link)){retry("未识别页面");return;}
@@ -229,9 +236,8 @@ public class MainActivity extends Activity {
         if(source==0&&"course".equals(kind)&&!menuOpened){
             menuOpened=true; attempts=0;
             int ticket=++epoch; WebView w=views[source];
-            w.evaluateJavascript("(()=>{let a=[...document.querySelectorAll('a')].filter(x=>x.getClientRects().length&&x.innerText.trim()==='作业');if(a.length===1){a[0].click();return true}return false})()",raw->{
-                if(syncing&&epoch==ticket)scheduleRead(ticket);
-            }); return;
+            navigateByClick(w, ticket, "(()=>{let a=[...document.querySelectorAll('a')].filter(x=>x.getClientRects().length&&x.innerText.trim()==='作业');if(a.length===1){a[0].click();return true}return false})()");
+            return;
         }
         if((source==0&&"work".equals(kind))||(source==1&&"dashboard".equals(kind))){
             JSONArray rows=d.optJSONArray("rows");
@@ -247,7 +253,7 @@ public class MainActivity extends Activity {
             if("i.chaoxing.com".equals(Uri.parse(web.getUrl()).getHost())){
                 courseEntryOpened=true;
                 int ticket=++epoch;
-                web.evaluateJavascript("""
+                navigateByClick(web, ticket, """
                     (() => {
                         const matches = [...document.querySelectorAll('a,button,li,span,div')]
                             .filter(e => e.getClientRects().length && e.innerText?.trim()==='课程');
@@ -256,7 +262,7 @@ public class MainActivity extends Activity {
                         leaves[0].click();
                         return true;
                     })()
-                    """, ignored->{if(syncing && epoch==ticket)scheduleRead(ticket);});
+                    """);
                 return;
             }
         }
@@ -265,6 +271,17 @@ public class MainActivity extends Activity {
         }else{
             retry("未识别一网畅学待办区域，保留旧记录");
         }
+    }
+    private void navigateByClick(WebView web, int ticket, String script) {
+        web.evaluateJavascript(script, ignored -> {
+            if (syncing && epoch == ticket) scheduleRead(++epoch);
+        });
+        handler.postDelayed(() -> {
+            if (syncing && epoch == ticket) {
+                ++epoch;
+                retry("课程页面响应超时，保留旧记录");
+            }
+        }, 8000);
     }
     private void nextCourse(){
         JSONObject c=queue.poll();
