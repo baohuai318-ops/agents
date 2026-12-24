@@ -3,7 +3,7 @@ android {
     namespace 'com.unione.poc'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.unione.poc.campusuix'
+        applicationId 'com.unione.poc.campusnext'
         minSdk 26
         targetSdk 35
         versionCode 5
@@ -14,4 +14,3 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
-
